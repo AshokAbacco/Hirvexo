@@ -6,12 +6,10 @@ import { api, clearSession, getSession, HOME } from './api.js';
 import { POSITIONS } from './format.js';
 import { Avatar, Button, Field, Modal, useAction, useForm } from './ui.jsx';
 
+/** The logo and name in every navbar and the footer. The picture is client/public/Logo/abacco.png, on white so it is easy to see. */
 export const Logo = ({ className = 'text-2xl' }) => (
   <span className={`inline-flex items-center gap-2.5 font-extrabold tracking-tight text-white ${className}`}>
-    <svg viewBox="0 0 51 45" className="h-[1.5em]" aria-hidden="true">
-      <path d="M25 3c6 0 9 5 9 11 4 1 7 4 7 8s-3 8-7 8c0 7-3 12-9 12s-9-5-9-12c-4 0-7-4-7-8s3-7 7-8c0-6 3-11 9-11z" fill="#E8068C" />
-      <path d="M1 23h13l5-11 8 23 6-17 3 5h14" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+    <img src="/Logo/abacco.png" alt="" className="h-[1.6em] w-auto max-w-[2.2em] rounded-lg bg-white object-contain p-1 sm:max-w-[4em]" />
     Hirvexo
   </span>
 );
