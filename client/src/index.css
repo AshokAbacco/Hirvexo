@@ -1,0 +1,41 @@
+@import 'tailwindcss';
+
+/* The Hirvexo colours. Change them here and the whole app follows. */
+@theme {
+  --font-sans: 'Figtree Variable', system-ui, sans-serif;
+  --color-plum: #3a0342;
+  --color-plum-light: #5e0560;
+  --color-ink: #22094d;
+  --color-muted: #5e3f85;
+  --color-page: #fbe0f6;
+  --color-card: #fff6fd;
+  --color-line: #f0d3ec;
+  --color-petal: #ffd0ee;
+  --color-blush: #f9c6ea;
+  --color-pink: #ff85d3;
+  --color-magenta: #db0683;
+  --color-magenta-dark: #b8056e;
+  --color-good: #1fa557;
+  --color-good-soft: #cdefdb;
+  --color-good-ink: #0c5a31;
+  --color-gold: #ffb81c;
+  --shadow-card: 0 2px 10px rgb(120 10 110 / 0.08);
+}
+
+@layer base {
+  body { @apply bg-page font-sans text-ink antialiased; }
+  h1, h2, h3 { @apply font-extrabold tracking-tight text-balance; }
+  button, select, summary { @apply cursor-pointer; }
+  button:disabled { @apply cursor-not-allowed opacity-60; }
+  :focus-visible { outline: 3px solid var(--color-magenta); outline-offset: 2px; }
+  .on-dark :focus-visible { outline-color: var(--color-pink); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
+}

@@ -1,0 +1,357 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  HIRING_TEAM
+  CANDIDATE
+}
+
+// What a hiring team member does. Only used when role is HIRING_TEAM.
+enum Position {
+  RECRUITER
+  HIRING_MANAGER
+  INTERVIEWER
+}
+
+enum JobStatus {
+  PENDING // waiting for the hiring manager's budget and rubric sign-off
+  OPEN
+  CLOSED
+}
+
+enum Stage {
+  SOURCING // invited from the talent pool, has not accepted yet
+  SCREENING // blind review
+  INTERVIEW
+  CALIBRATION
+  OFFER
+  HIRED
+  REJECTED
+  WITHDRAWN
+}
+
+enum InterviewStatus {
+  INVITED
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+enum OfferStatus {
+  PENDING // waiting for the hiring manager's approval
+  APPROVED
+  SENT
+  COUNTERED
+  ACCEPTED
+  DECLINED
+  REPLACED
+}
+
+enum ChallengeType {
+  CODE
+  PRODUCT_TEARDOWN
+  DESIGN_CRITIQUE
+  CASE_STUDY
+}
+
+/// One row holding the workspace settings.
+model Organization {
+  id                String   @id @default("main")
+  name              String   @default("Hirvexo")
+  timezone          String   @default("Asia/Kolkata")
+  blindScreening    Boolean  @default(true)
+  screeningSlaDays  Int      @default(5)
+  scorecardSlaHours Int      @default(24)
+  bufferMinutes     Int      @default(15)
+  retentionMonths   Int      @default(12)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model User {
+  id                 String    @id @default(cuid())
+  name               String
+  email              String    @unique
+  passwordHash       String
+  role               Role
+  position           Position?
+  department         String    @default("")
+  weeklyInterviewCap Int       @default(4)
+  active             Boolean   @default(true)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  profile        CandidateProfile?
+  applications   Application[]
+  recruiterJobs  Job[]             @relation("Recruiter")
+  managerJobs    Job[]             @relation("Manager")
+  panelJobs      Job[]             @relation("JobPanel")
+  interviews     Interview[]       @relation("InterviewPanel")
+  scorecards     Scorecard[]
+  comments       Comment[]
+  messages       Message[]
+  approvedOffers Offer[]
+  auditLogs      AuditLog[]
+
+  @@index([role])
+}
+
+/// Personal details live here, apart from the anonymised token reviewers see.
+model CandidateProfile {
+  id               String    @id @default(cuid())
+  userId           String    @unique
+  token            String    @unique
+  headline         String    @default("")
+  summary          String    @default("")
+  skills           String[]
+  experienceYears  Int       @default(0)
+  phone            String    @default("")
+  address          String    @default("")
+  gender           String    @default("")
+  graduationYear   Int?
+  portfolioUrl     String    @default("")
+  consentRediscovery Boolean @default(false)
+  internalEmployee Boolean   @default(false)
+  erasedAt         DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Reusable scorecard. competencies: [{ name, description }]
+model RubricTemplate {
+  id           String   @id @default(cuid())
+  name         String   @unique
+  competencies Json
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Job {
+  id           String    @id @default(cuid())
+  title        String
+  department   String
+  location     String
+  description  String
+  salaryMin    Int
+  salaryMax    Int
+  openings     Int       @default(1)
+  status       JobStatus @default(PENDING)
+  competencies Json // copied from a template so later template edits never change it
+  panelSize    Int       @default(2)
+  videoPrompt  String    @default("")
+  approvedAt   DateTime?
+  closedAt     DateTime?
+  recruiterId  String
+  managerId    String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  recruiter    User          @relation("Recruiter", fields: [recruiterId], references: [id])
+  manager      User          @relation("Manager", fields: [managerId], references: [id])
+  panel        User[]        @relation("JobPanel")
+  challenge    Challenge?
+  applications Application[]
+  comments     Comment[]
+
+  @@index([status])
+}
+
+model Challenge {
+  id      String        @id @default(cuid())
+  jobId   String        @unique
+  type    ChallengeType
+  title   String
+  prompt  String
+  minutes Int           @default(45)
+
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+}
+
+model Application {
+  id               String    @id @default(cuid())
+  jobId            String
+  candidateId      String
+  statusToken      String    @unique @default(uuid()) // login-free status link
+  stage            Stage     @default(SCREENING)
+  slaDueAt         DateTime?
+  screeningRatings Json? // [{ name, score }]
+  decision         String    @default("") // GO or NO_GO
+  decisionReason   String    @default("")
+  decidedAt        DateTime?
+  feedback         String    @default("") // sent to the candidate on rejection
+  rating           Int? // candidate's 1-5 rating after the process
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  job        Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  candidate  User         @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  submission Submission?
+  video      VideoIntro?
+  events     StageEvent[]
+  interviews Interview[]
+  scorecards Scorecard[]
+  offers     Offer[]
+  messages   Message[]
+  comments   Comment[]
+
+  @@unique([jobId, candidateId])
+  @@index([stage])
+}
+
+/// Dates for the candidate tracker and the hiring funnel.
+model StageEvent {
+  id            String   @id @default(cuid())
+  applicationId String
+  stage         Stage
+  createdAt     DateTime @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
+}
+
+model Submission {
+  id            String    @id @default(cuid())
+  applicationId String    @unique
+  answer        String    @default("")
+  note          String    @default("")
+  startedAt     DateTime  @default(now())
+  submittedAt   DateTime?
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+}
+
+model VideoIntro {
+  id            String   @id @default(cuid())
+  applicationId String   @unique
+  data          Bytes
+  mimeType      String
+  transcript    String   @default("")
+  createdAt     DateTime @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+}
+
+model Interview {
+  id            String          @id @default(cuid())
+  applicationId String
+  status        InterviewStatus @default(INVITED)
+  startsAt      DateTime?
+  minutes       Int             @default(60)
+  meetingLink   String          @default("")
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  panel       User[]      @relation("InterviewPanel")
+  scorecards  Scorecard[]
+
+  @@index([startsAt])
+}
+
+/// ratings: [{ name, score, evidence }], score 1 to 4. Never edited after submitting.
+model Scorecard {
+  id            String   @id @default(cuid())
+  applicationId String
+  interviewId   String
+  interviewerId String
+  ratings       Json
+  submittedAt   DateTime @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  interview   Interview   @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  interviewer User        @relation(fields: [interviewerId], references: [id])
+
+  @@unique([interviewId, interviewerId])
+}
+
+/// Every change makes a new version, so earlier terms are never lost.
+model Offer {
+  id             String      @id @default(cuid())
+  applicationId  String
+  version        Int
+  baseSalary     Int
+  equity         Int         @default(0)
+  bonus          Int         @default(0)
+  benefits       Int         @default(0)
+  benefitsNote   String      @default("")
+  startDate      DateTime?
+  status         OfferStatus @default(PENDING)
+  counterComment String      @default("")
+  approvedById   String?
+  approvedAt     DateTime?
+  sentAt         DateTime?
+  signedName     String      @default("")
+  signedAt       DateTime?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  approvedBy  User?       @relation(fields: [approvedById], references: [id])
+
+  @@unique([applicationId, version])
+}
+
+/// Hiring room posts. With an applicationId it is a note on that candidate.
+model Comment {
+  id            String   @id @default(cuid())
+  jobId         String
+  applicationId String?
+  authorId      String
+  body          String
+  createdAt     DateTime @default(now())
+
+  job         Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  application Application? @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  author      User         @relation(fields: [authorId], references: [id])
+
+  @@index([jobId])
+}
+
+/// Candidate conversation. senderId is empty for automatic updates.
+model Message {
+  id            String    @id @default(cuid())
+  applicationId String
+  senderId      String?
+  body          String
+  readAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  sender      User?       @relation(fields: [senderId], references: [id])
+
+  @@index([applicationId])
+}
+
+/// Contact Us form.
+model Enquiry {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  message   String
+  createdAt DateTime @default(now())
+}
+
+/// Append-only: the API has no way to edit or delete these rows.
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actorName  String
+  action     String
+  entityType String
+  entityId   String
+  detail     String   @default("")
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id])
+
+  @@index([createdAt])
+}
