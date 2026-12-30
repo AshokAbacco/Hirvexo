@@ -1,41 +1,10 @@
-import bcrypt from 'bcrypt';
 import { prisma } from '../../../db.js';
-import { createSession, hashPassword } from '../../../auth.js';
-import { HttpError, addBusinessDays, audit, check, eraseCandidate, exclusive, found, getSettings, moveStage, newCandidateToken } from '../../../helpers.js';
+import { HttpError, addBusinessDays, audit, check, exclusive, found, getSettings, moveStage } from '../../../helpers.js';
 import { freeSlots } from '../../hiringteam/services/interviews.service.js';
 
 const OPEN_STAGES = ['SOURCING', 'SCREENING', 'INTERVIEW', 'CALIBRATION', 'OFFER'];
 const CLOSED_STAGES = ['HIRED', 'REJECTED', 'WITHDRAWN'];
 const publicJob = { id: true, title: true, department: true, location: true, description: true, salaryMin: true, salaryMax: true, openings: true, approvedAt: true, videoPrompt: true, competencies: true, challenge: { select: { title: true, type: true, minutes: true } } };
-
-// ---- Account and profile ----
-export async function register(body) {
-  const data = check(body, { name: 'text:100', email: 'email' });
-  const passwordHash = await hashPassword(body.password);
-  if (await prisma.user.findUnique({ where: { email: data.email } })) throw new HttpError(409, 'This email already has an account. Sign in instead.');
-  const user = await prisma.user.create({ data: { ...data, passwordHash, role: 'CANDIDATE', profile: { create: { token: newCandidateToken() } } } });
-  await audit(user, 'CANDIDATE_REGISTERED', 'User', user.id);
-  return createSession(user);
-}
-
-export const getProfile = async (user) => ({ name: user.name, email: user.email, ...(await prisma.candidateProfile.findUnique({ where: { userId: user.id } })) });
-
-export async function updateProfile(user, body) {
-  const { name, ...data } = check(body, { name: 'text:100', headline: 'text:120', summary: 'text:3000', experienceYears: 'int:0-60', phone: 'text:30?', address: 'text:200?', gender: 'text:30?', graduationYear: 'int:1950-2040?', portfolioUrl: 'text:300?', consentRediscovery: 'bool', internalEmployee: 'bool' });
-  if (data.portfolioUrl && !/^https?:\/\//.test(data.portfolioUrl)) throw new HttpError(400, 'The portfolio link must start with https://');
-  const { skills } = check(body, { skills: 'list' });
-  data.skills = [...new Set(skills.map((s) => String(s).trim().slice(0, 40)).filter(Boolean))].slice(0, 20);
-  if (!data.skills.length) throw new HttpError(400, 'Add at least one skill.');
-  await prisma.user.update({ where: { id: user.id }, data: { name, profile: { update: data } } });
-  await audit(user, 'PROFILE_UPDATED', 'User', user.id);
-  return getProfile({ ...user, name });
-}
-
-export async function eraseMe(user, body) {
-  const { password } = check(body, { password: 'text:200' });
-  if (!(await bcrypt.compare(password, user.passwordHash))) throw new HttpError(400, 'Your password is wrong.');
-  await eraseCandidate(user.id, user);
-}
 
 // ---- Jobs ----
 export async function listJobs(query) {

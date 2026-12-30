@@ -53,7 +53,7 @@ async function main() {
     await prisma.user.upsert({
       where: { email },
       update: {},
-      create: { name, email, role: 'CANDIDATE', passwordHash, profile: { create: { token, headline, experienceYears, skills, summary, phone: '+91 00000 00000', address: 'Bengaluru, India', graduationYear: 2025 - experienceYears, ...extra } } }
+      create: { name, email, role: 'CANDIDATE', passwordHash, profile: { create: { token, type: 'EXPERIENCED', headline, experienceYears, skills, summary, phone: '+91 00000 00000', address: 'Bengaluru, India', graduationYear: 2025 - experienceYears, ...extra } } }
     });
   }
   console.log(`Users are ready: ${staff.length} staff and ${candidates.length} candidates.`);

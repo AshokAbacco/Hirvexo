@@ -1,11 +1,12 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { getSession, HOME } from './api.js';
 import { About, Contact, Home, PublicLayout } from './Home.jsx';
-import { Login, Register } from './Login.jsx';
+import { Login } from './Login.jsx';
 import { LinkButton } from './ui.jsx';
 import AdminRoutes from './admin/AdminRoutes.jsx';
 import HiringRoutes from './hiringteam/HiringRoutes.jsx';
 import CandidateRoutes from './candidates/CandidateRoutes.jsx';
+import Register from './candidates/Register.jsx';
 import { JobDetails, JobList } from './candidates/Jobs.jsx';
 import Status from './candidates/Status.jsx';
 

@@ -3,10 +3,12 @@ import { changePassword, login, me, requireRole } from '../../../auth.js';
 import * as candidate from '../controllers/candidates.controller.js';
 
 const router = Router();
+// A form that carries a file. The service reads the fields and the file out of it.
+const formWithFile = express.raw({ type: 'multipart/form-data', limit: '6mb' });
 
 // Public
 router.post('/login', login('CANDIDATE'));
-router.post('/register', candidate.register);
+router.post('/register', formWithFile, candidate.register);
 router.get('/jobs', candidate.listJobs);
 router.get('/jobs/:id', candidate.getJob);
 router.get('/status/:token', candidate.getStatus);
@@ -18,6 +20,8 @@ router.put('/password', changePassword);
 
 router.get('/profile', candidate.getProfile);
 router.put('/profile', candidate.updateProfile);
+router.get('/profile/resume', candidate.getResume);
+router.put('/profile/resume', formWithFile, candidate.saveResume);
 router.post('/profile/erase', candidate.eraseMe);
 
 router.post('/jobs/:id/apply', candidate.apply);

@@ -127,9 +127,12 @@ export async function eraseCandidate(userId, actor) {
     await tx.comment.deleteMany({ where: mine });
     await tx.submission.updateMany({ where: mine, data: { answer: '', note: '' } });
     await tx.offer.updateMany({ where: mine, data: { signedName: '', counterComment: '' } });
+    await tx.resume.deleteMany({ where: { profileId: profile.id } });
+    await tx.fresherDetails.deleteMany({ where: { profileId: profile.id } });
+    await tx.experiencedDetails.deleteMany({ where: { profileId: profile.id } });
     await tx.candidateProfile.update({
       where: { userId },
-      data: { headline: '', summary: '', skills: [], phone: '', address: '', gender: '', graduationYear: null, portfolioUrl: '', consentRediscovery: false, internalEmployee: false, erasedAt: new Date() }
+      data: { headline: '', summary: '', skills: [], phone: '', address: '', gender: '', graduationYear: null, portfolioUrl: '', dateOfBirth: null, city: '', state: '', pinCode: '', qualification: '', course: '', college: '', score: '', preferredLocation: '', languages: '', certifications: '', linkedinUrl: '', githubUrl: '', consentRediscovery: false, internalEmployee: false, erasedAt: new Date() }
     });
     await tx.user.update({ where: { id: userId }, data: { name: `Candidate ${profile.token}`, email: `erased-${userId}@erased.invalid`, passwordHash: '', active: false } });
     await audit(actor, 'CANDIDATE_DATA_ERASED', 'Candidate', profile.token, '', tx);

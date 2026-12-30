@@ -1,16 +1,22 @@
 import * as service from '../services/candidates.service.js';
+import * as profile from '../services/profile.service.js';
 
 const done = (res, status = 200) => res.status(status).json({ ok: true });
 
-export const register = async (req, res) => res.status(201).json(await service.register(req.body));
+export const register = async (req, res) => res.status(201).json(await profile.register(await profile.readForm(req)));
 export const listJobs = async (req, res) => res.json(await service.listJobs(req.query));
 export const getJob = async (req, res) => res.json(await service.getJob(req.params.id));
 export const getStatus = async (req, res) => res.json(await service.getStatus(req.params.token));
 
-export const getProfile = async (req, res) => res.json(await service.getProfile(req.user));
-export const updateProfile = async (req, res) => res.json(await service.updateProfile(req.user, req.body));
+export const getProfile = async (req, res) => res.json(await profile.getProfile(req.user));
+export const updateProfile = async (req, res) => res.json(await profile.updateProfile(req.user, req.body));
+export const getResume = async (req, res) => {
+  const { data, mimeType, fileName } = await profile.getResume(req.user);
+  res.attachment(fileName).type(mimeType).set('X-Content-Type-Options', 'nosniff').send(Buffer.from(data));
+};
+export const saveResume = async (req, res) => res.json(await profile.saveResume(req.user, await profile.readForm(req)));
 export const eraseMe = async (req, res) => {
-  await service.eraseMe(req.user, req.body);
+  await profile.eraseMe(req.user, req.body);
   done(res);
 };
 
